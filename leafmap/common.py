@@ -1701,23 +1701,29 @@ def shp_to_geojson(
 def delete_shp(in_shp: str, verbose: bool = False) -> None:
     """Deletes a shapefile.
 
+    Only the files that belong to the shapefile are deleted, such as .shp, .shx,
+    .dbf, .prj and .cpg. Other files with the same name are kept, for example
+    roads.csv next to roads.shp, and so are files in subfolders.
+
     Args:
         in_shp (str): The input shapefile to delete.
-        verbose (bool, optional): Whether to print out descriptive text. Defaults to True.
+        verbose (bool, optional): Whether to print out descriptive text. Defaults to False.
     """
-    from pathlib import Path
+    in_dir, filename = os.path.split(os.path.abspath(in_shp))
+    basename = re.sub(r"\.shp$", "", filename, flags=re.IGNORECASE)
 
-    in_shp = os.path.abspath(in_shp)
-    in_dir = os.path.dirname(in_shp)
-    basename = os.path.basename(in_shp).replace(".shp", "")
+    # The indexes in the last group can have the name of a field, as in roads.NAME.atx
+    pattern = re.compile(
+        re.escape(basename) + r"\.(?:(?i:shp|shx|dbf|prj|qpj|cpg|cst|shp\.xml"
+        r"|sbn|sbx|fbn|fbx|ain|aih|qix|idm|ind)|(?:[^.]+\.)?(?i:atx|ixs|mxs))"
+    )
 
-    files = Path(in_dir).rglob(basename + ".*")
-
-    for file in files:
-        filepath = os.path.join(in_dir, str(file))
-        os.remove(filepath)
-        if verbose:
-            print(f"Deleted {filepath}")
+    for name in sorted(os.listdir(in_dir)):
+        filepath = os.path.join(in_dir, name)
+        if pattern.fullmatch(name) and os.path.isfile(filepath):
+            os.remove(filepath)
+            if verbose:
+                print(f"Deleted {filepath}")
 
 
 def vector_to_geojson(
